@@ -1,0 +1,56 @@
+services:
+  traefik:
+    image: traefik:v3.6.12
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedByDefault=false
+      - --api.dashboard=true
+      - --entrypoints.web.address=:8081
+      - --log.level=FATAL
+      #- --log.level=DEBUG
+    ports:
+      - "8081:8081"
+    networks:
+      - traefik-test
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-test"
+      - "traefik.http.routers.traefik-dashboard.rule=PathPrefix(`/dashboard`) || PathPrefix(`/api`)"
+      - "traefik.http.routers.traefik-dashboard.entrypoints=web"
+      - "traefik.http.routers.traefik-dashboard.service=api@internal"
+
+  simple-http-server:
+    image: jdkelley/simple-http-server
+    networks:
+      - traefik-test
+    volumes:
+      - ./srv:/serve:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-test"
+      - "traefik.http.routers.simple-http-server.rule=PathPrefix(`/hello1`)"
+      - "traefik.http.routers.simple-http-server.entrypoints=web"
+      - "traefik.http.routers.simple-http-server.middlewares=simple-http-server-strip"
+      - "traefik.http.middlewares.simple-http-server-strip.stripprefix.prefixes=/hello1"
+
+  hello-world:
+    image: crccheck/hello-world
+    networks:
+      - traefik-test
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-test"
+      - "traefik.http.routers.hello-world.rule=PathPrefix(`/hello2`)"
+      - "traefik.http.routers.hello-world.entrypoints=web"
+      - "traefik.http.routers.hello-world.middlewares=hello-world-strip"
+      - "traefik.http.middlewares.hello-world-strip.stripprefix.prefixes=/hello2"
+
+
+
+networks:
+  traefik-test:
+    driver: bridge
+    name: traefik-test
